@@ -12,7 +12,6 @@ library(SciViews)    # SciViews
 library(visreg)
 library(ggplot2)
 
-setwd("C:/Users/Leiba/OneDrive/Escritorio/TFM/Análisis")
  
 datos <- read_excel("data/etno-dis-mad-yas3.xlsx")
 
@@ -66,9 +65,14 @@ tabla_item_sp <-merge(tabla_family_item_na_omit,tabla_limpia_morphospp, by="Fami
 str(tabla_item_sp)
 
 # ANÁLISIS DE LA COLINEALIDAD (se da cuando las variables explicativas están muy relacionadas linealmente y , por tanto, están relacionadas entre sí)
+tabla_plot <- tabla_item_sp
+colnames(tabla_plot)[colnames(tabla_plot) == "Use_number"] <- "Use versatility"
+colnames(tabla_plot)[colnames(tabla_plot) == "Species_number"] <- "Species richness"
+colnames(tabla_plot)[colnames(tabla_plot) == "Item_number"] <- "Abundance"
+
 # Los predictores deben ser independientes
-png("resultados/modelos_GLM/colinealidad.png")
-pairs(tabla_item_sp[,c("Use_number", "Species_number", "Item_number")],
+png("suporting_information/correlation_matrices.png")
+pairs(tabla_plot[,c("Use versatility", "Species richness", "Abundance")],
       upper.panel = panel_cor,
       lower.panel = panel.reg)
 dev.off()
@@ -80,7 +84,7 @@ m.spp.item <- glm(Use_number ~ Species_number + Item_number, tabla_item_sp, fami
 vif(m.spp.item) # No hay colinealidad
 
 R.m.spp.item <- simulateResiduals(m.spp.item, n= 1000)
-png("resultados/modelos_GLM/Residuos.poisson.png")
+png("suporting_information/Residuos_poisson.png")
 plot(R.m.spp.item) # Los residuos del modelo no se ajustan bien a los datos
 dev.off()
 
@@ -88,32 +92,26 @@ dev.off()
 m.nb.spp.item <- glm.nb(Use_number ~ Species_number + Item_number, tabla_item_sp)
 
 
-
 # Comprobamos los supuestos:
 R.m.nb.spp.item <- simulateResiduals(m.nb.spp.item, n= 1000)
-png("resultados/modelos_GLM/Residuos.nb.spp.item.png")
+png("suporting_information//Residuos_nb.png")
 plot(R.m.nb.spp.item) # Los residuos se ajustan algo mejor, pero no del todo
 dev.off()
 
-gof.m.nb.spp.item <- extraer_gof(m.nb.spp.item) # Se corrige la sobredispersión
-write.csv(gof.m.nb.spp.item, "resultados/modelos_GLM/supuestos/gof.m.nb.spp.item.csv", row.names = FALSE)
-
+gof(m.nb.spp.item) # Se corrige la sobredispersión
 
 # Añadimos logaritmo:
 m.nb.spp.item.log <- glm.nb(Use_number ~ log(Species_number) + log(Item_number), tabla_item_sp)
 
 # Comprobamos los supuestos:
 R.m.nb.spp.item.log <- simulateResiduals(m.nb.spp.item.log, n= 1000)
-png("resultados/modelos_GLM/Residuos.nb.spp.item.log.png")
+png("suporting_information/Residuos_nb_log.png")
 plot(R.m.nb.spp.item.log) # Los residuos se ajustan bien a los datos.
 dev.off()
 
 # Comparamos los modelos (AICc):
 options(na.action = "na.fail")
-mm1 <- dredge(m.nb.spp.item) # El modelo de regresión múltiple es el que mejor se ajusta. Nos fijamos en los modelos más competitivos (menor AIC).Para saber si podemos quedarnos con el primero, la diferencia entre este y el segundo (delta) ha de ser > 2 (7.49)
-# (esta es otra manera de verlo sin necesidad de ajustar los otros modelos)
-
-mm2 <- dredge(m.nb.spp.item.log)
+mm1 <- dredge(m.nb.spp.item.log) # El modelo de regresión múltiple es el que mejor se ajusta. Nos fijamos en los modelos más competitivos (menor AIC).Para saber si podemos quedarnos con el primero, la diferencia entre este y el segundo (delta) ha de ser > 2 (7.49)
 
 Anova(m.nb.spp.item.log, type = "III")
 
@@ -137,10 +135,6 @@ model = glm.nb(Use_number ~ Species_number_log + Item_number_log, data=tabla_ite
 summary(model)
 
 anova_result <- Anova(model, type = "III")
-
-anova_table <- tidy(anova_result)
-
-write.csv(anova_table, "resultados/anova_table.csv", row.names = F)
 
 visreg(model, "Item_number_log",
        scale = "response",
@@ -298,7 +292,4 @@ p_a
 # Juntamos los graficos y guardamos
 p_s+p_a
 
-ggsave(filename = "resultados/modelo_aditivo.png", plot = p_s+p_a, width = 12, height = 8, dpi = 200)
-ggsave(filename = "resultados/modelo_aditivo.svg", plot = p_s+p_a, width = 8, height = 6, dpi = 300)
-
-
+ggsave(filename = "figuras/modelo_aditivo.png", plot = p_s+p_a, width = 12, height = 6, dpi = 200)
